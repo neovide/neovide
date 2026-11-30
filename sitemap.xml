@@ -2,54 +2,54 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
         <loc>https://neovide.dev/</loc>
-        <lastmod>2026-11-25T17:28:32.895Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.523Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/api</loc>
-        <lastmod>2026-11-25T17:28:31.767Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.042Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/command-line-reference</loc>
-        <lastmod>2026-11-25T17:28:32.867Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.522Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/commands</loc>
-        <lastmod>2026-11-25T17:28:32.862Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.510Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/config-file</loc>
-        <lastmod>2026-11-25T17:28:32.867Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.522Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/configuration</loc>
-        <lastmod>2026-11-25T17:28:32.867Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.524Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/faq</loc>
-        <lastmod>2026-11-25T17:28:32.867Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.520Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/features</loc>
-        <lastmod>2026-11-25T17:28:32.867Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.520Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/installation</loc>
-        <lastmod>2026-11-25T17:28:32.896Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.523Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/integration-with-external-tools</loc>
-        <lastmod>2026-11-25T17:28:32.895Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.521Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/maintainer-cookbook</loc>
-        <lastmod>2026-11-25T17:28:32.896Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.524Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/sponsor</loc>
-        <lastmod>2026-11-25T17:28:32.895Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.521Z</lastmod>
     </url>
     <url>
         <loc>https://neovide.dev/troubleshooting</loc>
-        <lastmod>2026-11-25T17:28:32.896Z</lastmod>
+        <lastmod>2026-11-30T21:24:07.524Z</lastmod>
     </url>
 </urlset>
