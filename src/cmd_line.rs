@@ -258,8 +258,8 @@ pub struct CmdLineSettings {
     #[arg(long = "no-vsync", action = ArgAction::SetTrue, value_parser = FalseyValueParser::new())]
     _no_vsync: bool,
 
-    /// Temporarily capture startup messages before the first grid render [DEFAULT]
-    #[arg(long = "startup-message-capture", env = "NEOVIDE_STARTUP_MESSAGE_CAPTURE", action = ArgAction::SetTrue, default_value = "1", value_parser = FalseyValueParser::new())]
+    /// Temporarily capture startup messages before the first grid render
+    #[arg(long = "startup-message-capture", env = "NEOVIDE_STARTUP_MESSAGE_CAPTURE", action = ArgAction::SetTrue, default_value = "0", value_parser = FalseyValueParser::new())]
     pub startup_message_capture: bool,
 
     /// Do not temporarily capture startup messages before the first grid render

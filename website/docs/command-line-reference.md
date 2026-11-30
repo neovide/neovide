@@ -217,12 +217,11 @@ or not.
 --no-startup-message-capture, --startup-message-capture or $NEOVIDE_STARTUP_MESSAGE_CAPTURE=0|1
 ```
 
-**Nightly.**
+**Available since 0.17.0.**
 
-By default, Neovide temporarily captures startup messages so errors can be shown before the first
-grid render. `--no-startup-message-capture` disables that temporary
-external message UI path for plugins that need to initialize without another UI client advertising
-`ext_messages` or `ext_cmdline`
+`--startup-message-capture` temporarily captures startup messages so Neovide can show errors
+before the first grid render. Capture is off by default so plugins can initialize without
+Neovide advertising `ext_messages` or `ext_cmdline`.
 
 ### Reuse Existing Instance (macOS Only)
 
