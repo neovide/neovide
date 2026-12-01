@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "neovide"
-version = "0.17.5"
+version = "0.17.6"
 dependencies = [
  "anyhow",
  "approx",
