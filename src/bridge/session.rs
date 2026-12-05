@@ -343,7 +343,11 @@ impl NeovimSession {
 #[derive(Debug)]
 pub enum NeovimInstance {
     /// A new embedded instance to be spawned by the given command.
-    Embedded(Command),
+    Embedded {
+        command: Command,
+        #[allow(dead_code)]
+        no_stdin: bool,
+    },
 
     /// An address expected to name a listening instance. This variant never
     /// spawns a child. `is_tcp_address` selects TCP or a local endpoint. Local
@@ -356,7 +360,7 @@ impl NeovimInstance {
         self,
     ) -> Result<(BoxedReader, BoxedWriter, Option<BoxedReader>, Option<Child>)> {
         match self {
-            NeovimInstance::Embedded(cmd) => Self::spawn_process(cmd).await,
+            NeovimInstance::Embedded { command, .. } => Self::spawn_process(command).await,
             NeovimInstance::Server { address } => Self::connect_to_server(address)
                 .await
                 .map(|(reader, writer)| (reader, writer, None, None)),
@@ -454,7 +458,7 @@ impl NeovimInstance {
 
         // stdin should be forwarded only in embedded mode when stdio is piped or redirected
         match self {
-            Self::Embedded(..) => {
+            Self::Embedded { no_stdin: false, .. } => {
                 let stdin = std::io::stdin();
                 let should_forward = fstat(stdin.as_fd())
                     .map(|stat| match FileType::from_raw_mode(stat.st_mode) {
@@ -470,7 +474,7 @@ impl NeovimInstance {
                 // See [Tracking Issue for std::os::fd::CommandExt::fd](https://github.com/rust-lang/rust/issues/144989)
                 should_forward.then(|| rustix::io::dup(stdin).ok()).flatten()
             }
-            Self::Server { .. } => None,
+            Self::Embedded { no_stdin: true, .. } | Self::Server { .. } => None,
         }
     }
 
@@ -871,8 +875,14 @@ mod tests {
         let bin = std::env::var("NEOVIM_BIN").unwrap_or_else(|_| "nvim".to_owned());
         let mut command = Command::new(bin);
         command.args(["--clean", "--embed"]);
-        let mut session =
-            NeovimSession::new(NeovimInstance::Embedded(command), UiHandler, None).await.unwrap();
+        let mut session = NeovimSession::new(
+            NeovimInstance::Embedded { command, no_stdin: false },
+            UiHandler,
+            None,
+        )
+        .await
+        .unwrap();
+
         let mut options = UiAttachOptions::new();
         options.set_linegrid_external(true);
         session.neovim.ui_attach(80, 24, &options).await.unwrap();

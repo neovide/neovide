@@ -370,7 +370,7 @@ mod tests {
 
         let cmdline_settings = settings.get::<CmdLineSettings>();
         let command = create_tokio_nvim_command(&cmdline_settings, true, None, OpenMode::Startup);
-        let instance = NeovimInstance::Embedded(command);
+        let instance = NeovimInstance::Embedded { command, no_stdin: false };
         let NeovimSession { neovim: nvim, .. } =
             NeovimSession::new(instance, NeovimHandler(), None)
                 .await
