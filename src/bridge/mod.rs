@@ -149,12 +149,10 @@ async fn neovim_instance(
     }
 
     let cmdline_settings = settings.get::<CmdLineSettings>();
-    Ok(NeovimInstance::Embedded(command::create_tokio_nvim_command(
-        &cmdline_settings,
-        true,
-        cwd,
-        mode,
-    )))
+    Ok(NeovimInstance::Embedded {
+        command: command::create_tokio_nvim_command(&cmdline_settings, true, cwd, mode),
+        no_stdin: cmdline_settings.no_stdin,
+    })
 }
 
 pub async fn show_error_message(
@@ -231,7 +229,7 @@ async fn create_neovim_session(
     let neovim_instance = neovim_instance(settings.as_ref(), target, cwd, mode).await?;
     let explicit_server_address = match &neovim_instance {
         NeovimInstance::Server { address } => Some(address.clone()),
-        NeovimInstance::Embedded(_) => None,
+        NeovimInstance::Embedded { .. } => None,
     };
     let is_wsl = settings.get::<CmdLineSettings>().wsl;
     // `:connect` can change the transport without changing startup settings.
@@ -600,6 +598,6 @@ mod tests {
                 .await
                 .unwrap();
 
-        assert!(matches!(fallback, NeovimInstance::Embedded(_)));
+        assert!(matches!(fallback, NeovimInstance::Embedded { .. }));
     }
 }

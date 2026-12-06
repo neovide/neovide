@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Exec=neovide %F
+Exec=neovide --no-stdin %F
 Icon=neovide
 Name=Neovide
 Keywords=Text;Editor;

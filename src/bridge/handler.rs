@@ -620,7 +620,7 @@ mod tests {
             let running_tracker = RunningTracker::new();
             let quit = Arc::new(AtomicBool::new(false));
             let mut session = NeovimSession::new(
-                NeovimInstance::Embedded(command),
+                NeovimInstance::Embedded { command, no_stdin: false },
                 QuitHandler { running_tracker: running_tracker.clone(), quit: quit.clone() },
                 None,
             )

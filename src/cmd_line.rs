@@ -61,6 +61,10 @@ pub struct CmdLineSettings {
     #[arg(long = "log")]
     pub log_to_file: bool,
 
+    /// Do not read piped or redirected stdin into the embedded neovim buffer
+    #[arg(long)]
+    pub no_stdin: bool,
+
     /// Connect to the named pipe or socket at ADDRESS
     #[arg(long, alias = "remote-tcp", env = "NEOVIDE_SERVER", value_name = "ADDRESS")]
     pub server: Option<String>,
