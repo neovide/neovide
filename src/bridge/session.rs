@@ -789,7 +789,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    fn has_connect(value: &Value) -> bool {
+    fn has_connect(value: &Value, address: &str) -> bool {
         match value {
             Value::Array(items) => {
                 (items.first().and_then(Value::as_str) == Some("connect")
@@ -798,8 +798,8 @@ mod tests {
                         .and_then(Value::as_array)
                         .and_then(|args| args.first())
                         .and_then(Value::as_str)
-                        == Some("hey"))
-                    || items.iter().any(has_connect)
+                        == Some(address))
+                    || items.iter().any(|item| has_connect(item, address))
             }
             _ => false,
         }
@@ -808,6 +808,8 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn embedded_connect_reaches_handler_after_stdio_eof() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
         let mut command = Command::new("nvim");
         command.args(["--clean", "--embed"]);
         let (reader, writer, _stderr, child) =
@@ -827,8 +829,14 @@ mod tests {
         let mut options = UiAttachOptions::new();
         options.set_linegrid_external(true);
         nvim.ui_attach(80, 24, &options).await.unwrap();
+        // we keep the embedded server alive so process exit cannot supply the eof.
+        let channel = nvim.get_chan_info(0).await.unwrap();
+        if channel.contains(&(Value::from("detach"), Value::from(false))) {
+            nvim.command("detach!").await.unwrap();
+        }
+
         // The command may close its own RPC channel before replying to input.
-        let _ = nvim.input(":connect hey<CR>").await;
+        let _ = nvim.input(&format!(":connect {address}<CR>")).await;
         let io_result = tokio::time::timeout(Duration::from_secs(3), &mut io_handle).await;
         if io_result.is_err() {
             io_handle.abort();
@@ -837,16 +845,18 @@ mod tests {
         let mut cursor = Cursor::new(captured.as_slice());
         let mut raw_connect = false;
         while let Ok(value) = rmpv::decode::read_value(&mut cursor) {
-            raw_connect |= has_connect(&value);
+            raw_connect |= has_connect(&value, &address);
         }
         let mut delivered = Vec::new();
         while let Ok(event) = receiver.try_recv() {
             delivered.push(event);
         }
         let mut child = child.unwrap();
+        let status = child.try_wait();
         let _ = child.kill();
         let _ = child.wait();
         assert!(io_result.is_ok(), "stdio RPC did not close after :connect");
+        assert!(status.unwrap().is_none(), "embedded server exited during :connect");
         assert!(raw_connect);
         assert!(delivered.iter().any(|event| event == "connect"));
         assert!(delivered.iter().any(|event| event == "error_exit"));

@@ -55,11 +55,15 @@ jobs:
       - name: Show toolchain info
         run: cargo --version --verbose
 
+      - name: Install unzip on Windows
+        if: runner.os == 'Windows'
+        run: choco install unzip -y
+
       - name: Install neovim
         uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
-          version: v0.12.0
+          version: v0.13.0
       - name: Install dependencies (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -208,11 +212,15 @@ jobs:
             libexpat1-dev libxcb-composite0-dev libbz2-dev freeglut3-dev \
             libxi-dev libfuse2 appstream
 
+      - name: Install unzip on Windows
+        if: runner.os == 'Windows'
+        run: choco install unzip -y
+
       - name: Install neovim
         uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
-          version: v0.12.0
+          version: v0.13.0
 
       - uses: Swatinem/rust-cache@v2
         with:

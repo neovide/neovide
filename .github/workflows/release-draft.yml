@@ -190,6 +190,10 @@ jobs:
             libexpat1-dev libxcb-composite0-dev libbz2-dev freeglut3-dev \
             libxi-dev libfuse2 appstream
 
+      - name: Install unzip on Windows
+        if: runner.os == 'Windows'
+        run: choco install unzip -y
+
       - name: Install neovim
         uses: rhysd/action-setup-vim@v1
         with:
