@@ -319,6 +319,8 @@ jobs:
           chmod +x linuxdeploy
           curl -Lo linuxdeploy-plugin-appimage https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/latest/download/linuxdeploy-plugin-appimage-x86_64.AppImage
           chmod +x linuxdeploy-plugin-appimage
+          neovide_version=$(./neovide --version)
+          export LDAI_VERSION="${neovide_version#neovide }"
           export LDAI_OUTPUT=neovide.AppImage
           export LDAI_UPDATE_INFORMATION="gh-releases-zsync|neovide|neovide|latest|neovide.AppImage.zsync"
           ./linuxdeploy \
