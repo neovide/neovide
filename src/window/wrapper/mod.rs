@@ -32,6 +32,7 @@ use winit::window::WindowId;
 
 use super::EventPayload;
 use super::EventTarget;
+use super::GridVerticalAlignment;
 use super::KeyboardManager;
 use super::MessageSelectionEvent;
 use super::MouseManager;
@@ -145,6 +146,27 @@ impl WindowPadding {
             size.height.saturating_sub(self.top).saturating_sub(self.bottom),
         )
     }
+}
+
+/// Returns how many pixels of the space below the last whole row move above
+/// the first row. The grid keeps its row count, because the shift is never
+/// larger than that space.
+fn grid_alignment_shift(
+    content_height: u32,
+    cell_height: f32,
+    alignment: GridVerticalAlignment,
+) -> u32 {
+    if cell_height <= 0.0 {
+        return 0;
+    }
+    let rows = round_or_op(content_height as f32 / cell_height, f32::floor);
+    let remainder = (content_height as f32 - rows * cell_height).max(0.0);
+    let shift = match alignment {
+        GridVerticalAlignment::Top => 0.0,
+        GridVerticalAlignment::Center => remainder / 2.0,
+        GridVerticalAlignment::Bottom => remainder,
+    };
+    shift.floor() as u32
 }
 
 #[derive(PartialEq, PartialOrd)]
@@ -2097,8 +2119,24 @@ impl WinitWindowWrapper {
         }
     }
 
-    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+    /// The padding that places the grid: the configured padding, plus the part
+    /// of the space below the last whole row that `grid_vertical_alignment`
+    /// moves to the top.
     fn calculate_window_padding(&self, window_id: WindowId) -> WindowPadding {
+        let padding = self.calculate_configured_window_padding(window_id);
+        let alignment = self.settings.get::<WindowSettings>().grid_vertical_alignment;
+        let Some(route) = self.routes.get(&window_id) else {
+            return padding;
+        };
+        let cell_height = route.window.renderer.borrow().grid_renderer.grid_scale.height();
+        let content_height =
+            padding.content_size(self.content_pixel_size_from_window(window_id)).height;
+        let shift = grid_alignment_shift(content_height, cell_height, alignment);
+        WindowPadding { top: padding.top + shift, ..padding }
+    }
+
+    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+    fn calculate_configured_window_padding(&self, window_id: WindowId) -> WindowPadding {
         let window_settings = self.settings.get::<WindowSettings>();
 
         #[cfg(not(target_os = "macos"))]
@@ -2328,7 +2366,9 @@ impl WinitWindowWrapper {
         window_id: WindowId,
         grid_size: &GridSize<u32>,
     ) -> PixelSize<u32> {
-        let window_padding = self.calculate_window_padding(window_id);
+        // The alignment shift only places the grid, so it does not add to the
+        // window size that fits the grid.
+        let window_padding = self.calculate_configured_window_padding(window_id);
 
         let window_padding_size = PixelSize::new(
             window_padding.left + window_padding.right,
@@ -2569,6 +2609,23 @@ impl WinitWindowWrapper {
         }
         renderer.handle_os_scale_factor_change(scale_factor);
         skia_renderer.resize();
+    }
+}
+
+#[cfg(test)]
+mod grid_alignment_tests {
+    use super::GridVerticalAlignment::*;
+    use super::grid_alignment_shift;
+
+    #[test]
+    fn shift_moves_part_of_the_remainder_and_keeps_the_rows() {
+        // 1834 px fits 48 rows of 38 px and leaves 10 px.
+        assert_eq!(grid_alignment_shift(1834, 38.0, Top), 0);
+        assert_eq!(grid_alignment_shift(1834, 38.0, Center), 5);
+        assert_eq!(grid_alignment_shift(1834, 38.0, Bottom), 10);
+        // A height within the grid tolerance of whole rows has no remainder.
+        assert_eq!(grid_alignment_shift(1824, 38.0, Bottom), 0);
+        assert_eq!(grid_alignment_shift(100, 0.0, Bottom), 0);
     }
 }
 
