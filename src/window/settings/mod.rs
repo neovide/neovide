@@ -14,6 +14,7 @@ pub struct WindowSettings {
     pub confirm_quit: bool,
     pub cursor_hack: bool,
     pub fullscreen: bool,
+    pub grid_vertical_alignment: GridVerticalAlignment,
     pub has_mouse_grid_detection: bool,
     pub hide_mouse_when_typing: bool,
     pub input_ime: bool,
@@ -67,6 +68,7 @@ impl Default for WindowSettings {
             confirm_quit: true,
             cursor_hack: true,
             fullscreen: false,
+            grid_vertical_alignment: GridVerticalAlignment::Top,
             has_mouse_grid_detection: false,
             hide_mouse_when_typing: false,
             input_ime: true,
@@ -109,6 +111,40 @@ impl Default for WindowSettings {
             mouse_move_event: false,
             observed_columns: None,
             observed_lines: None,
+        }
+    }
+}
+
+/// Where the grid sits when the window height is not a whole number of rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GridVerticalAlignment {
+    Top,
+    Center,
+    Bottom,
+}
+
+impl ParseFromValue for GridVerticalAlignment {
+    fn parse_from_value(&mut self, value: Value) {
+        *self = match value.as_str() {
+            Some("top") => GridVerticalAlignment::Top,
+            Some("center") => GridVerticalAlignment::Center,
+            Some("bottom") => GridVerticalAlignment::Bottom,
+            _ => {
+                error_msg!(
+                    "Setting grid_vertical_alignment expected one of `top`, `center`, `bottom`, but received {value:?}"
+                );
+                return;
+            }
+        };
+    }
+}
+
+impl From<GridVerticalAlignment> for Value {
+    fn from(value: GridVerticalAlignment) -> Self {
+        match value {
+            GridVerticalAlignment::Top => Value::from("top"),
+            GridVerticalAlignment::Center => Value::from("center"),
+            GridVerticalAlignment::Bottom => Value::from("bottom"),
         }
     }
 }

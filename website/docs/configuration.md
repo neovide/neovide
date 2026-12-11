@@ -219,6 +219,36 @@ vim.g.neovide_padding_left = 0
 Controls the space between the window border and the actual Neovim, which is filled with the
 background color instead.
 
+#### Grid Vertical Alignment
+
+VimScript:
+
+```vim
+let g:neovide_grid_vertical_alignment = "top"
+```
+
+Lua:
+
+```lua
+vim.g.neovide_grid_vertical_alignment = "top"
+```
+
+**Nightly.**
+
+Neovim draws whole rows, so a window height that falls between whole grid
+rows leaves a space of less than one row. This setting selects where that
+space goes:
+
+- `top` keeps the grid at the top and leaves the space below the last row.
+  This is the default.
+- `center` splits the space between the top and the bottom.
+- `bottom` moves the grid down and leaves the space above the first row.
+
+The space is added to `g:neovide_padding_top` and filled with the default
+background. [`g:neovide_fill_bottom_background`](#bottom-background-fill-available-since-0172)
+still fills the part that stays below the last row. The setting takes effect
+without restarting Neovide, and it does not change the window size.
+
 #### Bottom Background Fill (Available since 0.17.2)
 
 VimScript:
