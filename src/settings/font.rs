@@ -252,6 +252,38 @@ mod tests {
     }
 
     #[test]
+    fn test_secondary_font_keeps_normal_width() {
+        let settings = r#"
+        {
+            "normal": [{ "family": "Iosevka", "style": "Extended Light" }, "Symbols"],
+            "italic": "Iosevka",
+            "size": 19
+        }
+        "#;
+
+        let settings: FontSettings = serde_json::from_str(settings).unwrap();
+        let options = FontOptions::from(settings);
+        let style =
+            |name| CoarseStyle::permutations().find(|style| style.name() == Some(name)).unwrap();
+
+        assert_eq!(
+            options.font_list(style("Bold")),
+            vec![
+                FontDescription { family: "Iosevka".into(), style: Some("Extended Bold".into()) },
+                FontDescription { family: "Symbols".into(), style: Some("Bold".into()) }
+            ]
+        );
+        assert_eq!(
+            options.font_list(style("Italic")),
+            vec![
+                FontDescription { family: "Iosevka".into(), style: Some("Extended Italic".into()) },
+                FontDescription { family: "Iosevka".into(), style: Some("Extended Italic".into()) },
+                FontDescription { family: "Symbols".into(), style: Some("Italic".into()) }
+            ]
+        );
+    }
+
+    #[test]
     fn test_oneof_secondary_font_not_found_fallback() {
         let settings = r#"
         {

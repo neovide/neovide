@@ -134,8 +134,12 @@ Settings `size`, `width`, `hinting` and `edging` can be found in
     - weight: `Thin`, `ExtraLight`, `Light`, `Normal`, `Medium`, `SemiBold`, `Bold`,
       `ExtraBold`, `Black`, `ExtraBlack`
     - slant: `Italic`, `Oblique`
+    - width: `UltraCondensed`, `ExtraCondensed`, `Condensed`, `SemiCondensed`, `SemiExpanded`,
+      `Expanded` (or `Extended`), `ExtraExpanded`, `UltraExpanded`
   - variable font weight: `W<weight>`, e.g. `W100`, `W200`, `W300`, `W400`, `W500`, `W600`,
     `W700`, `W800`, `W900`
+  - The parts can come in any order, e.g. `Extended Light Italic`.
+  - A bold or italic font without its own style keeps the width of the normal font.
 - Font features are a table with font family as key and an array of string as value, each
   string is a font feature.
   - Font feature is a string with format `+<feature>`, `-<feature>` or `<feature>=<value>`,

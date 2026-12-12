@@ -30,6 +30,31 @@ const FONT_ITALIC_OPT: &str = "i";
 const INVALID_SIZE_ERR: &str = "Invalid size";
 const INVALID_WIDTH_ERR: &str = "Invalid width";
 
+/// Font widths a style can name. Some families, such as Iosevka, call the
+/// expanded width "Extended".
+const FONT_WIDTHS: [(&str, Width); 9] = [
+    ("UltraCondensed", Width::ULTRA_CONDENSED),
+    ("ExtraCondensed", Width::EXTRA_CONDENSED),
+    ("Condensed", Width::CONDENSED),
+    ("SemiCondensed", Width::SEMI_CONDENSED),
+    ("SemiExpanded", Width::SEMI_EXPANDED),
+    ("Expanded", Width::EXPANDED),
+    ("Extended", Width::EXPANDED),
+    ("ExtraExpanded", Width::EXTRA_EXPANDED),
+    ("UltraExpanded", Width::ULTRA_EXPANDED),
+];
+
+/// The width part of a font style, if it names one.
+fn width_name(style: Option<&str>) -> Option<&str> {
+    style?.split_whitespace().rfind(|part| FONT_WIDTHS.iter().any(|(name, _)| name == part))
+}
+
+/// The style for a bold or italic font derived from a font of the given width.
+fn derived_style(width: Option<&str>, style: CoarseStyle) -> Option<String> {
+    let parts = width.into_iter().chain(style.name()).collect_vec();
+    (!parts.is_empty()).then(|| parts.join(" "))
+}
+
 /// Description of the normal font.
 #[derive(Clone, Debug, Deserialize, PartialEq, Hash, Eq, Default)]
 pub struct FontDescription {
@@ -197,10 +222,11 @@ impl FontOptions {
         };
 
         let normal_fallback = self.normal.iter().map(|font| FontDescription {
-            // use current requested font style instead of normal
-            style: style.name().map(str::to_string),
+            // use current requested font style instead of normal, at the same width
+            style: derived_style(width_name(font.style.as_deref()), style),
             family: font.family.clone(),
         });
+        let primary_width = self.normal.first().and_then(|font| width_name(font.style.as_deref()));
 
         fonts
             .as_ref()
@@ -224,7 +250,7 @@ impl FontOptions {
                                 style: font
                                     .style
                                     .clone()
-                                    .or_else(|| style.name().map(str::to_string)),
+                                    .or_else(|| derived_style(primary_width, style)),
                             }
                         }
                     })
@@ -413,9 +439,11 @@ impl FontDescription {
         // W{weight}
         // support font slants:
         // Upright, Italic, Oblique
+        // support font widths: see FONT_WIDTHS
 
         let style = if let Some(style) = &self.style {
             let mut weight = Weight::NORMAL;
+            let mut width = Width::NORMAL;
             let mut slant = Slant::Upright;
 
             for part in style.split_whitespace() {
@@ -433,7 +461,11 @@ impl FontDescription {
                     "Italic" => slant = Slant::Italic,
                     "Oblique" => slant = Slant::Oblique,
                     _ => {
-                        if let Some(rest) = part.strip_prefix('W')
+                        if let Some(&(_, value)) =
+                            FONT_WIDTHS.iter().find(|(name, _)| *name == part)
+                        {
+                            width = value;
+                        } else if let Some(rest) = part.strip_prefix('W')
                             && let Ok(weight_value) = rest.parse::<i32>()
                         {
                             weight = Weight::from(weight_value);
@@ -441,7 +473,7 @@ impl FontDescription {
                     }
                 }
             }
-            FontStyle::new(weight, Width::NORMAL, slant)
+            FontStyle::new(weight, width, slant)
         } else {
             FontStyle::default()
         };
@@ -697,6 +729,35 @@ mod tests {
 
         assert_eq!(style.weight(), Weight::SEMI_BOLD);
         assert_eq!(style.slant(), Slant::Upright);
+    }
+
+    #[test]
+    fn test_parse_font_style_width() {
+        for style in ["Extended Light Italic", "Italic Light Extended", "Light Expanded Italic"] {
+            let font_style =
+                FontDescription { family: "Iosevka".to_string(), style: Some(style.to_string()) };
+
+            let (_, parsed) = font_style.as_family_and_font_style();
+
+            assert_eq!(parsed.width(), Width::EXPANDED, "{style}");
+            assert_eq!(parsed.weight(), Weight::LIGHT, "{style}");
+            assert_eq!(parsed.slant(), Slant::Italic, "{style}");
+        }
+
+        let font_style = FontDescription {
+            family: "Fira Code Mono".to_string(),
+            style: Some("SemiCondensed Bold".to_string()),
+        };
+        let (_, parsed) = font_style.as_family_and_font_style();
+        assert_eq!(parsed.width(), Width::SEMI_CONDENSED);
+        assert_eq!(parsed.weight(), Weight::BOLD);
+
+        let font_style = FontDescription {
+            family: "Fira Code Mono".to_string(),
+            style: Some("Bold".to_string()),
+        };
+        let (_, parsed) = font_style.as_family_and_font_style();
+        assert_eq!(parsed.width(), Width::NORMAL);
     }
 
     #[test]
