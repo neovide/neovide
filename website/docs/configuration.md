@@ -74,6 +74,9 @@ as such it's also documented in `:h guifont`. But to sum it up and also add Neov
 - Fonts
   - are separated with `,` (commas).
   - can contain spaces by either escaping them or using `_` (underscores).
+  - are family names known to the operating system's font manager, not font file paths.
+    If a WOFF/WOFF2 web font cannot be selected, install its TTF/OTF version and restart Neovide
+    before using its family name.
 - Options
   - apply to all fonts at once.
   - are separated from the fonts and themselves through `:` (colons).
