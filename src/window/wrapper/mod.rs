@@ -2558,18 +2558,21 @@ impl WinitWindowWrapper {
     }
 
     fn handle_scale_factor_update(&mut self, window_id: WindowId, scale_factor: f64) {
-        let Some(route) = self.routes.get_mut(&window_id) else {
+        if let Some(route) = self.routes.get_mut(&window_id) {
+            route.state.font_changed_last_frame = true;
+        }
+
+        let Some(route) = self.routes.get(&window_id) else {
             return;
         };
         let mut renderer = route.window.renderer.borrow_mut();
         let mut skia_renderer = route.window.skia_renderer.borrow_mut();
         #[cfg(target_os = "macos")]
-        if let Some(feature) = route.window.macos_feature.as_ref() {
+        if let Some(feature) = self.macos_feature_for_window(window_id) {
             feature.borrow_mut().handle_scale_factor_update(scale_factor);
         }
         renderer.handle_os_scale_factor_change(scale_factor);
         skia_renderer.resize();
-        route.state.font_changed_last_frame = true;
     }
 }
 
