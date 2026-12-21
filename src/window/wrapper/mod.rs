@@ -2558,6 +2558,10 @@ impl WinitWindowWrapper {
     }
 
     fn handle_scale_factor_update(&mut self, window_id: WindowId, scale_factor: f64) {
+        if let Some(route) = self.routes.get_mut(&window_id) {
+            route.state.font_changed_last_frame = true;
+        }
+
         let Some(route) = self.routes.get(&window_id) else {
             return;
         };
