@@ -143,14 +143,11 @@ impl CachingShaper {
             .unique()
             .collect::<Vec<_>>();
 
-        if keys.is_empty() {
-            return;
-        }
-
         let failed_fonts =
             keys.iter().filter(|key| self.font_loader.get_or_load(key).is_none()).collect_vec();
 
-        if failed_fonts.len() == keys.len() {
+        // Without any configured fonts the default font is used, and the other options still apply.
+        if !keys.is_empty() && failed_fonts.len() == keys.len() {
             error_msg!(
                 "Font can't be updated to: {:#?}\n\
                 No candidate fonts could be loaded: {}",
@@ -612,6 +609,45 @@ mod tests {
         let filtered = filter_failed_fonts(options.clone(), &failed_font_keys);
 
         assert_eq!(filtered.normal, options.normal);
+    }
+
+    #[test]
+    fn applies_options_to_the_default_font() {
+        let mut shaper = CachingShaper::new(1.0);
+        let default_height = shaper.font_base_dimensions().height;
+
+        shaper.update_font_options(FontOptions { size: 40.0, ..FontOptions::default() });
+
+        assert_eq!(shaper.current_size(), 40.0);
+        assert!(shaper.font_base_dimensions().height > default_height);
+    }
+
+    #[test]
+    fn returns_to_the_default_font_when_no_font_is_configured() {
+        let mut shaper = CachingShaper::new(1.0);
+        shaper.options.normal = vec![FontDescription { family: "Custom".to_string(), style: None }];
+
+        shaper.update_font_options(FontOptions::default());
+
+        assert!(shaper.options.normal.is_empty());
+    }
+
+    #[test]
+    fn keeps_the_current_options_when_no_configured_font_can_be_loaded() {
+        let mut shaper = CachingShaper::new(1.0);
+        let size = shaper.current_size();
+
+        shaper.update_font_options(FontOptions {
+            normal: vec![FontDescription {
+                family: "missing-font-family".to_string(),
+                style: None,
+            }],
+            size: 40.0,
+            ..FontOptions::default()
+        });
+
+        assert!(shaper.options.normal.is_empty());
+        assert_eq!(shaper.current_size(), size);
     }
 
     #[test]
