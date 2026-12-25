@@ -269,6 +269,8 @@ Setting `g:neovide_title_background_color` to a value that can be parsed by
 [csscolorparser-rs](https://github.com/mazznoer/csscolorparser-rs) will set
 color the title window to that value.
 
+This setting and `g:neovide_title_text_color` require Windows 11 build 22000 or later.
+
 VimScript:
 
 ```vim
@@ -303,8 +305,8 @@ Lua:
 vim.g.neovide_corner_preference = "round"
 ```
 
-Setting `g:neovide_corner_preference` controls the preferred window corner style when supported by
-Windows.
+Setting `g:neovide_corner_preference` controls the preferred window corner style. It requires
+Windows 11 build 22000 or later.
 
 Accepted values:
 
