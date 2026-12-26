@@ -343,6 +343,15 @@ M.private.can_set_background = function()
     end
 end
 
+---@return { width: integer, height: integer }?
+M.get_window_size = function()
+    local ok, size = pcall(rpcrequest, "neovide.get_window_size")
+    if ok and type(size) == "table" then
+        return size
+    end
+    return nil
+end
+
 M.disable_redraw = function()
     -- Wrap inside pcall to avoid errors if Neovide disconnects
     pcall(rpcnotify, "neovide.set_redraw", false)

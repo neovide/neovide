@@ -20,6 +20,7 @@ use nvim_rs::call_args;
 use rmpv::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::UnboundedSender;
+use winit::dpi::PhysicalSize;
 use winit::event_loop::EventLoopProxy;
 
 use super::ui_commands::UiCommand;
@@ -33,6 +34,7 @@ use crate::bridge::SessionTransition;
 use crate::bridge::clipboard::get_clipboard_contents;
 use crate::bridge::clipboard::set_clipboard_contents;
 use crate::bridge::events::parse_redraw_event;
+use crate::bridge::nvim_dict;
 use crate::bridge::parse_progress_bar_event;
 use crate::bridge::send_ui;
 use crate::clipboard::ClipboardHandle;
@@ -89,6 +91,13 @@ where
     request(&mut clipboard)
 }
 
+fn handle_window_size_request(state: &RwLock<NeovimState>) -> Value {
+    let Some(size) = state.read().ok().and_then(|state| state.window_size) else {
+        return Value::Nil;
+    };
+    Value::Map(nvim_dict! { "width" => size.width, "height" => size.height })
+}
+
 fn handle_quit_request(
     running_tracker: &RunningTracker,
     arguments: &[Value],
@@ -124,6 +133,8 @@ struct NeovimState {
     /// reachability check.
     server_address: Option<String>,
     can_support_ime_api: bool,
+    /// Inner size in physical pixels, available after this route gets a window.
+    window_size: Option<PhysicalSize<u32>>,
     /// Captured before `nvim_ui_attach` when startup messages are externalized.
     /// `flush_startup_messages` uses it to restore `cmdheight` after the first
     /// rendered batch. Later session setup overwrites it when capture is
@@ -241,6 +252,12 @@ impl NeovimHandler {
         }
     }
 
+    pub fn set_window_size(&self, size: PhysicalSize<u32>) {
+        if let Ok(mut guard) = self.current_neovim.write() {
+            guard.window_size = Some(size);
+        }
+    }
+
     pub fn update_server_address(&self, address: Option<String>) {
         if let Ok(mut guard) = self.current_neovim.write() {
             guard.server_address = address;
@@ -292,6 +309,7 @@ impl Handler for NeovimHandler {
         trace!("Neovim request: {:?}", event_name);
 
         match event_name.as_ref() {
+            "neovide.get_window_size" => Ok(handle_window_size_request(&self.current_neovim)),
             "neovide.get_clipboard" => handle_clipboard_request(&self.clipboard, |clipboard| {
                 get_clipboard_contents(clipboard, &arguments[0])
                     .map_err(|_| ClipboardRequestError::CannotGetContents)
@@ -662,6 +680,27 @@ mod tests {
             #[cfg(target_os = "linux")]
             ProviderState::unavailable_for_test(error),
         )))
+    }
+
+    #[test]
+    fn window_size_request_reports_inner_pixels_after_resize() {
+        use std::sync::RwLock;
+
+        use winit::dpi::PhysicalSize;
+
+        use super::NeovimState;
+        use super::handle_window_size_request;
+
+        let state = RwLock::new(NeovimState::default());
+        assert_eq!(handle_window_size_request(&state), Value::Nil);
+
+        for height in [811, 812] {
+            state.write().unwrap().window_size = Some(PhysicalSize::new(1001, height));
+            assert_eq!(
+                handle_window_size_request(&state),
+                Value::Map(vec![("width".into(), 1001.into()), ("height".into(), height.into())])
+            );
+        }
     }
 
     #[test]
