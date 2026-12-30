@@ -146,7 +146,9 @@ impl CachingShaper {
         let failed_fonts =
             keys.iter().filter(|key| self.font_loader.get_or_load(key).is_none()).collect_vec();
 
-        // Without any configured fonts the default font is used, and the other options still apply.
+        // Only named fonts have entries in keys. When both lists are empty,
+        // the request selects the bundled font and can still change its size.
+        // If every candidate in a nonempty list fails, we keep the old options.
         if !keys.is_empty() && failed_fonts.len() == keys.len() {
             error_msg!(
                 "Font can't be updated to: {:#?}\n\
