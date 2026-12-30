@@ -259,7 +259,7 @@ If you want a transparent title bar, simply configure [`g:neovide_opacity`](#tra
 (or its alias `g:neovide_transparency`) and, if needed, `g:neovide_normal_opacity` to tune how
 opaque the buffer content should remain.
 
-#### Title Bar Color (Currently Windows only)
+#### Title Bar Color (Currently Windows 11+ only)
 
 **Available since 0.14.0.**
 
@@ -268,8 +268,6 @@ opaque the buffer content should remain.
 Setting `g:neovide_title_background_color` to a value that can be parsed by
 [csscolorparser-rs](https://github.com/mazznoer/csscolorparser-rs) will set
 color the title window to that value.
-
-This setting and `g:neovide_title_text_color` require Windows 11 build 22000 or later.
 
 VimScript:
 
@@ -289,7 +287,7 @@ vim.g.neovide_title_background_color = string.format(
 vim.g.neovide_title_text_color = "pink"
 ```
 
-#### Corner Preference (Currently Windows only)
+#### Corner Preference (Currently Windows 11+ only)
 
 **Available since 0.16.0.**
 
@@ -305,8 +303,8 @@ Lua:
 vim.g.neovide_corner_preference = "round"
 ```
 
-Setting `g:neovide_corner_preference` controls the preferred window corner style. It requires
-Windows 11 build 22000 or later.
+Setting `g:neovide_corner_preference` controls the preferred window corner style when supported by
+Windows.
 
 Accepted values:
 
