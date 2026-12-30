@@ -259,7 +259,7 @@ If you want a transparent title bar, simply configure [`g:neovide_opacity`](#tra
 (or its alias `g:neovide_transparency`) and, if needed, `g:neovide_normal_opacity` to tune how
 opaque the buffer content should remain.
 
-#### Title Bar Color (Currently Windows only)
+#### Title Bar Color (Currently Windows 11+ only)
 
 **Available since 0.14.0.**
 
@@ -287,7 +287,7 @@ vim.g.neovide_title_background_color = string.format(
 vim.g.neovide_title_text_color = "pink"
 ```
 
-#### Corner Preference (Currently Windows only)
+#### Corner Preference (Currently Windows 11+ only)
 
 **Available since 0.16.0.**
 
