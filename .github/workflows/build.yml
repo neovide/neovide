@@ -364,7 +364,7 @@ jobs:
           chmod +x linuxdeploy-plugin-appimage
 
           neovide_version=$(./neovide --version)
-          export LDAI_VERSION="${neovide_version#neovide }"
+          export LINUXDEPLOY_OUTPUT_VERSION="${neovide_version#neovide }"
           export LDAI_OUTPUT=neovide.AppImage
           export LDAI_UPDATE_INFORMATION="gh-releases-zsync|neovide|neovide|latest|neovide.AppImage.zsync"
           ./linuxdeploy \
