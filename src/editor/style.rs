@@ -71,6 +71,7 @@ impl Style {
         } else {
             self.colors.foreground.unwrap_or_else(|| default_colors.foreground.unwrap())
         };
+
         if !self.dim {
             return foreground;
         }
