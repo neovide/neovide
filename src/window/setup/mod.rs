@@ -52,6 +52,7 @@ pub fn create_event_loop() -> EventLoop<EventPayload> {
 pub fn create_window(
     event_loop: &ActiveEventLoop,
     maximized: bool,
+    initial_size: Option<Size>,
     title: &str,
     settings: &Settings,
     theme: Option<Theme>,
@@ -66,13 +67,19 @@ pub fn create_window(
         _ => None,
     };
 
-    let window_attributes = Window::default_attributes()
+    let mut window_attributes = Window::default_attributes()
         .with_title(title)
         .with_cursor(Cursor::Icon(cmd_line_settings.mouse_cursor_icon.parse()))
         .with_maximized(maximized)
         .with_transparent(true)
         .with_visible(false)
         .with_theme(theme);
+
+    // Some Wayland compositors, like Hyprland, report every window as tiled, and winit ignores
+    // resize requests for tiled windows. So the size has to be known when the window is created.
+    if let Some(initial_size) = initial_size {
+        window_attributes = window_attributes.with_inner_size(initial_size);
+    }
 
     let window_attributes = platform::create_window_attributes(
         event_loop,
