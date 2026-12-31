@@ -715,6 +715,7 @@ fn parse_style(style_map: Value, _info_array: Value) -> Result<Style> {
                 ("reverse", Value::Boolean(reverse)) => style.reverse = reverse,
                 ("italic", Value::Boolean(italic)) => style.italic = italic,
                 ("bold", Value::Boolean(bold)) => style.bold = bold,
+                ("dim", Value::Boolean(dim)) => style.dim = dim,
                 ("strikethrough", Value::Boolean(strikethrough)) => {
                     style.strikethrough = strikethrough
                 }

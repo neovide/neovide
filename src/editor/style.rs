@@ -1,5 +1,9 @@
 use skia_safe::Color4f;
 
+use crate::renderer::animation_utils::lerp;
+
+const DIM_ALPHA: f32 = 0.6;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Colors {
     /// Foreground color.
@@ -38,6 +42,8 @@ pub struct Style {
     pub italic: bool,
     /// Bold text.
     pub bold: bool,
+    /// Dim text.
+    pub dim: bool,
     /// Struck through text.
     pub strikethrough: bool,
     /// Blend level (0-100).
@@ -52,6 +58,7 @@ impl Style {
             reverse: false,
             italic: false,
             bold: false,
+            dim: false,
             strikethrough: false,
             blend: 0,
             underline: None,
@@ -59,11 +66,23 @@ impl Style {
     }
 
     pub fn foreground(&self, default_colors: &Colors) -> Color4f {
-        if self.reverse {
+        let foreground = if self.reverse {
             self.colors.background.unwrap_or_else(|| default_colors.background.unwrap())
         } else {
             self.colors.foreground.unwrap_or_else(|| default_colors.foreground.unwrap())
+        };
+
+        if !self.dim {
+            return foreground;
         }
+
+        let background = self.background(default_colors);
+        Color4f::new(
+            lerp(background.r, foreground.r, DIM_ALPHA),
+            lerp(background.g, foreground.g, DIM_ALPHA),
+            lerp(background.b, foreground.b, DIM_ALPHA),
+            foreground.a,
+        )
     }
 
     pub fn background(&self, default_colors: &Colors) -> Color4f {
@@ -112,6 +131,17 @@ mod tests {
         assert_eq!(style.foreground(&DEFAULT_COLORS), COLORS.background.unwrap());
         style.colors.background = None;
         assert_eq!(style.foreground(&DEFAULT_COLORS), DEFAULT_COLORS.background.unwrap());
+    }
+
+    #[test]
+    fn test_foreground_dim() {
+        let mut style = Style::new(COLORS);
+        style.dim = true;
+
+        assert_eq!(
+            style.foreground(&DEFAULT_COLORS),
+            Color4f::new(lerp(0.2, 0.1, DIM_ALPHA), 0.1, 0.1, 0.1)
+        );
     }
 
     #[test]
