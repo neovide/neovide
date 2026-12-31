@@ -39,4 +39,5 @@ pub use setup::determine_window_size;
 pub use setup::load_icon;
 #[cfg(target_os = "windows")]
 pub use setup::platform;
+pub use wrapper::WindowGeometry;
 pub use wrapper::WinitWindowWrapper;

@@ -162,6 +162,26 @@ enum GeometryTarget {
     None,
 }
 
+/// Where the window is, or was before it went fullscreen.
+#[derive(Clone, Copy, Debug)]
+pub struct WindowGeometry {
+    pub maximized: bool,
+    pub position: Option<dpi::PhysicalPosition<i32>>,
+    pub pixel_size: dpi::PhysicalSize<u32>,
+    pub grid_size: Option<GridSize<u32>>,
+}
+
+impl WindowGeometry {
+    fn new(window: &Window, maximized: bool, grid_size: Option<GridSize<u32>>) -> Self {
+        Self {
+            maximized,
+            position: window.outer_position().ok(),
+            pixel_size: window.inner_size(),
+            grid_size,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct ShortcutHandling {
     overlay_consumed: bool,
@@ -181,6 +201,20 @@ pub struct RouteWindow {
     document: platform::DocumentState,
     pub last_applied_window_size: dpi::PhysicalSize<u32>,
     pub last_synced_grid_size: Option<GridSize<u32>>,
+}
+
+impl RouteWindow {
+    fn is_fullscreen(&self) -> bool {
+        // `fullscreen` covers neither simple fullscreen nor tabs opened in a fullscreen window.
+        #[cfg(target_os = "macos")]
+        if winit::platform::macos::WindowExtMacOS::simple_fullscreen(&*self.winit_window)
+            || self.with_macos_feature(|feature| feature.is_native_fullscreen_enabled())
+                == Some(true)
+        {
+            return true;
+        }
+        self.winit_window.fullscreen().is_some()
+    }
 }
 
 impl fmt::Debug for RouteWindow {
@@ -217,6 +251,8 @@ struct RouteState {
     requested_lines: Option<u32>,
     window_padding: WindowPadding,
     is_minimized: bool,
+    geometry_changed: bool,
+    geometry_before_fullscreen: Option<WindowGeometry>,
     ime_enabled: bool,
     ime_area: (dpi::PhysicalPosition<u32>, dpi::PhysicalSize<u32>),
     inferred_theme: Option<Theme>,
@@ -233,6 +269,8 @@ impl RouteState {
             requested_lines: None,
             window_padding: WindowPadding { left: 0, right: 0, top: 0, bottom: 0 },
             is_minimized: false,
+            geometry_changed: false,
+            geometry_before_fullscreen: None,
             ime_enabled: false,
             ime_area: Default::default(),
             inferred_theme: None,
@@ -440,6 +478,7 @@ impl WinitWindowWrapper {
     }
 
     pub fn set_fullscreen(&mut self, window_id: WindowId, fullscreen: bool) {
+        self.update_geometry_before_fullscreen(window_id);
         let Some(route) = self.routes.get(&window_id) else {
             return;
         };
@@ -861,6 +900,7 @@ impl WinitWindowWrapper {
                     self.handle_scale_factor_update(window_id, scale_factor);
                 }
                 WindowEvent::Resized { .. } => {
+                    route.state.geometry_changed = true;
                     let mut skia_renderer = route.window.skia_renderer.borrow_mut();
                     skia_renderer.resize();
                     #[cfg(target_os = "macos")]
@@ -894,6 +934,7 @@ impl WinitWindowWrapper {
                 }
                 WindowEvent::Moved(_) => {
                     tracy_zone!("Moved");
+                    route.state.geometry_changed = true;
                     let window = route.window.winit_window.clone();
                     if let Some(vsync) = route.state.vsync.as_mut() {
                         vsync.update(&window);
@@ -1187,10 +1228,14 @@ impl WinitWindowWrapper {
         #[cfg(target_os = "macos")]
         let mut host_tab: Option<platform::HostTab> = None;
 
+        let mut host_geometry_before_fullscreen = None;
         if !self.routes.is_empty()
             && let Some(host_id) = self.get_focused_route()
             && let Some(host_route) = self.routes.get(&host_id)
         {
+            if host_route.window.is_fullscreen() {
+                host_geometry_before_fullscreen = host_route.state.geometry_before_fullscreen;
+            }
             desired_window_size = WindowSize::Size(host_route.window.last_applied_window_size);
             desired_grid_size = host_route.window.last_synced_grid_size.or_else(|| {
                 let renderer = host_route.window.renderer.borrow();
@@ -1415,6 +1460,10 @@ impl WinitWindowWrapper {
         #[cfg(target_os = "windows")]
         platform::set_window_backdrop(&window, window_blurred);
 
+        let geometry_before_fullscreen = host_geometry_before_fullscreen.unwrap_or_else(|| {
+            let grid_size = route_last_synced_grid_size.or(desired_grid_size);
+            WindowGeometry::new(&window, maximized, grid_size)
+        });
         if fullscreen {
             let handle = window.current_monitor();
             window.set_fullscreen(Some(Fullscreen::Borderless(handle)));
@@ -1451,6 +1500,7 @@ impl WinitWindowWrapper {
         mouse_manager.enabled = route_mouse_enabled;
         let mut state = RouteState::new();
         state.saved_inner_size = saved_inner_size;
+        state.geometry_before_fullscreen = Some(geometry_before_fullscreen);
         state.vsync = Some(vsync);
         state.inferred_theme = route_inferred_theme;
         state.font_changed_last_frame = route_font_changed_last_frame;
@@ -1587,9 +1637,7 @@ impl WinitWindowWrapper {
 
         match pending {
             WindowSize::Grid(grid_size) => {
-                let window_size = self.get_window_size_from_grid(window_id, &grid_size);
-                let _ = window
-                    .request_inner_size(PhysicalSize::new(window_size.width, window_size.height));
+                self.request_window_size_from_grid(window_id, grid_size);
             }
             WindowSize::NeovimGrid => {
                 let grid_size = match self.routes.get(&window_id) {
@@ -1599,9 +1647,7 @@ impl WinitWindowWrapper {
                     }
                     None => return,
                 };
-                let window_size = self.get_window_size_from_grid(window_id, &grid_size);
-                let _ = window
-                    .request_inner_size(PhysicalSize::new(window_size.width, window_size.height));
+                self.request_window_size_from_grid(window_id, grid_size);
             }
             WindowSize::Size(size) => {
                 let _ = window.request_inner_size(size);
@@ -1614,6 +1660,19 @@ impl WinitWindowWrapper {
         if let Some(route) = self.routes.get_mut(&window_id) {
             route.pending_initial_window_size = None;
         }
+    }
+
+    fn request_window_size_from_grid(&mut self, window_id: WindowId, grid_size: GridSize<u32>) {
+        let window_size = self.get_window_size_from_grid(window_id, &grid_size);
+        let window_size = PhysicalSize::new(window_size.width, window_size.height);
+        let Some(route) = self.routes.get_mut(&window_id) else {
+            return;
+        };
+        if let Some(geometry) = &mut route.state.geometry_before_fullscreen {
+            geometry.pixel_size = window_size;
+            geometry.grid_size = Some(grid_size);
+        }
+        let _ = route.window.winit_window.request_inner_size(window_size);
     }
 
     /// Stage a neovim-requested switch until `NeovimExited` for this route. The
@@ -2283,6 +2342,8 @@ impl WinitWindowWrapper {
                 if let Some(route) = self.routes.get_mut(&window_id) {
                     route.state.window_padding = window_padding;
                     route.state.saved_inner_size = new_window_size;
+                    // Wayland sends no Resized event for sizes that we request ourselves
+                    route.state.geometry_changed = true;
                 }
                 self.update_grid_size_from_window(window_id);
                 if let Some(route) = self.routes.get_mut(&window_id) {
@@ -2290,6 +2351,8 @@ impl WinitWindowWrapper {
                 }
                 should_render = ShouldRender::Immediately;
             }
+
+            self.update_geometry_before_fullscreen(window_id);
         }
 
         #[cfg(target_os = "macos")]
@@ -2313,6 +2376,37 @@ impl WinitWindowWrapper {
         }
 
         should_render
+    }
+
+    /// The geometry to restore on the next start. A fullscreen window reports the size of the
+    /// screen, so use what it had before that.
+    pub fn geometry_to_remember(&self) -> Option<WindowGeometry> {
+        let route = self.focused_route()?;
+        if route.window.is_fullscreen() {
+            return route.state.geometry_before_fullscreen;
+        }
+        let window = &route.window.winit_window;
+        Some(WindowGeometry::new(window, window.is_maximized(), Some(self.get_grid_size())))
+    }
+
+    fn update_geometry_before_fullscreen(&mut self, window_id: WindowId) {
+        let Some(route) = self.routes.get_mut(&window_id) else {
+            return;
+        };
+        let window = &route.window.winit_window;
+        if window.is_minimized() == Some(true)
+            || !std::mem::take(&mut route.state.geometry_changed)
+            || route.window.is_fullscreen()
+        {
+            return;
+        }
+
+        // Without a title bar, winit's is_maximized changes the window style on macOS, which
+        // resizes the window and would bring us back here forever.
+        let can_query_maximized = !cfg!(target_os = "macos") || window.is_decorated();
+        let maximized = can_query_maximized && window.is_maximized();
+        route.state.geometry_before_fullscreen =
+            Some(WindowGeometry::new(window, maximized, route.window.last_synced_grid_size));
     }
 
     pub fn get_grid_size(&self) -> GridSize<u32> {

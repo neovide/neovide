@@ -571,6 +571,7 @@ impl WinitWindowWrapper {
     }
 
     pub fn set_simple_fullscreen(&mut self, window_id: WindowId, fullscreen: bool) {
+        self.update_geometry_before_fullscreen(window_id);
         let Some(route) = self.routes.get(&window_id) else {
             return;
         };

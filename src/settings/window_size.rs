@@ -9,6 +9,7 @@ use winit::dpi::PhysicalSize;
 
 use crate::settings::Settings;
 use crate::units::GridSize;
+use crate::window::WindowGeometry;
 use crate::window::WindowSettings;
 use crate::window::WinitWindowWrapper;
 
@@ -81,21 +82,22 @@ pub fn save_window_size(window_wrapper: &WinitWindowWrapper, settings: &Settings
     if window.is_minimized() == Some(true) {
         return;
     }
-    let maximized = window.is_maximized();
-    let pixel_size = window.inner_size();
-    let grid_size = window_wrapper.get_grid_size();
-    let position = window.outer_position().ok();
+    let Some(WindowGeometry { maximized, position, pixel_size, grid_size }) =
+        window_wrapper.geometry_to_remember()
+    else {
+        return;
+    };
     let window_settings = settings.get::<WindowSettings>();
 
     let settings = PersistentSettings {
         window: if maximized && window_settings.remember_window_size {
             PersistentWindowSettings::Maximized {
-                grid_size: { window_settings.remember_window_size.then_some(grid_size) },
+                grid_size: { window_settings.remember_window_size.then_some(grid_size).flatten() },
             }
         } else {
             PersistentWindowSettings::Windowed {
                 pixel_size: { window_settings.remember_window_size.then_some(pixel_size) },
-                grid_size: { window_settings.remember_window_size.then_some(grid_size) },
+                grid_size: { window_settings.remember_window_size.then_some(grid_size).flatten() },
                 position: {
                     window_settings
                         .remember_window_position
