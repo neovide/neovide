@@ -130,6 +130,19 @@ fn round_or_op<Op: FnOnce(f32) -> f32>(v: f32, op: Op) -> f32 {
     if v.abs_diff_eq(&rounded, GRID_TOLERANCE) { rounded } else { op(v) }
 }
 
+fn window_size_from_grid(
+    grid_size: GridSize<u32>,
+    grid_scale: GridScale,
+    padding: WindowPadding,
+) -> PixelSize<u32> {
+    let size = grid_size * grid_scale;
+    let size =
+        PixelSize::new(round_or_op(size.width, f32::ceil), round_or_op(size.height, f32::ceil));
+
+    size.try_cast().unwrap_or_default()
+        + PixelSize::new(padding.left + padding.right, padding.top + padding.bottom)
+}
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct WindowPadding {
     pub top: u32,
@@ -1211,7 +1224,9 @@ impl WinitWindowWrapper {
         };
         let theme = self.get_theme_for(initial_inferred_theme);
         let maximized = matches!(desired_window_size, WindowSize::Maximized);
-        let window_config = create_window(event_loop, maximized, "Neovide", &self.settings, theme);
+        let initial_size = self.initial_window_size(route_id, &desired_window_size);
+        let window_config =
+            create_window(event_loop, maximized, initial_size, "Neovide", &self.settings, theme);
         let window = Rc::new(window_config.window.clone());
         let mut route_title = String::from("Neovide");
         #[cfg(target_os = "macos")]
@@ -1569,6 +1584,37 @@ impl WinitWindowWrapper {
                 self.ui_state = UIState::WaitingForWindowCreate;
             }
         }
+    }
+
+    /// The size to create the window with. A grid size is only an estimate here, since the scale
+    /// factor isn't known yet. It's corrected by `apply_pending_initial_window_size` when the
+    /// compositor allows it.
+    fn initial_window_size(
+        &self,
+        route_id: RouteId,
+        desired_size: &WindowSize,
+    ) -> Option<dpi::Size> {
+        let requested_grid_size = match desired_size {
+            WindowSize::Size(size) => return Some((*size).into()),
+            WindowSize::Maximized => return None,
+            WindowSize::Grid(grid_size) => Some(*grid_size),
+            WindowSize::NeovimGrid => None,
+        };
+
+        // Only the initial window has a renderer before the window is created
+        let renderer = self.route_cores.get(&route_id)?.renderer.borrow();
+        let grid_size = requested_grid_size.unwrap_or_else(|| renderer.get_grid_size());
+        let settings = self.settings.get::<WindowSettings>();
+        let padding = WindowPadding {
+            top: settings.padding_top,
+            left: settings.padding_left,
+            right: settings.padding_right,
+            bottom: settings.padding_bottom,
+        };
+        let size = window_size_from_grid(grid_size, renderer.grid_renderer.grid_scale, padding);
+
+        // The renderer still has a scale factor of 1.0, so this is a logical size
+        Some(dpi::LogicalSize::new(size.width, size.height).into())
     }
 
     fn apply_pending_initial_window_size(&mut self, window_id: WindowId) {
@@ -2330,22 +2376,12 @@ impl WinitWindowWrapper {
     ) -> PixelSize<u32> {
         let window_padding = self.calculate_window_padding(window_id);
 
-        let window_padding_size = PixelSize::new(
-            window_padding.left + window_padding.right,
-            window_padding.top + window_padding.bottom,
-        );
-        let round_or_ceil = |v: PixelSize<f32>| -> PixelSize<f32> {
-            PixelSize::new(round_or_op(v.width, f32::ceil), round_or_op(v.height, f32::ceil))
-        };
-
         let Some(route) = self.routes.get(&window_id) else {
             return PixelSize::new(0, 0);
         };
         let renderer = route.window.renderer.borrow();
-        let window_size = round_or_ceil(*grid_size * renderer.grid_renderer.grid_scale)
-            .try_cast()
-            .unwrap_or_default()
-            + window_padding_size;
+        let window_size =
+            window_size_from_grid(*grid_size, renderer.grid_renderer.grid_scale, window_padding);
 
         log::info!(
             "get_window_size_from_grid: Grid Size: {grid_size:?}, Window Size {window_size:?}"
@@ -2617,5 +2653,35 @@ mod transition_tests {
 
         pending.cancel_aborted_restart(other_route, 2);
         assert!(pending.take(other_route).is_some(), "connect is never canceled as a restart");
+    }
+}
+
+#[cfg(test)]
+mod window_size_tests {
+    use super::WindowPadding;
+    use super::window_size_from_grid;
+    use crate::units::GridScale;
+    use crate::units::GridSize;
+    use crate::units::PixelSize;
+
+    const NO_PADDING: WindowPadding = WindowPadding { top: 0, left: 0, right: 0, bottom: 0 };
+
+    #[test]
+    fn partial_cells_are_rounded_up() {
+        let scale = GridScale::from(PixelSize::new(8.4, 18.0));
+        assert_eq!(
+            window_size_from_grid(GridSize::new(81, 24), scale, NO_PADDING),
+            PixelSize::new(681, 432)
+        );
+    }
+
+    #[test]
+    fn padding_is_added_to_the_grid() {
+        let scale = GridScale::from(PixelSize::new(10.0, 20.0));
+        let padding = WindowPadding { top: 1, left: 2, right: 3, bottom: 4 };
+        assert_eq!(
+            window_size_from_grid(GridSize::new(80, 24), scale, padding),
+            PixelSize::new(805, 485)
+        );
     }
 }
