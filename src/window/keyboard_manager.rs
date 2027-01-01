@@ -47,7 +47,6 @@ impl KeyboardManager {
         }
     }
 
-    #[cfg(target_os = "macos")]
     pub fn current_modifiers(&self) -> Modifiers { self.modifiers }
 
     pub fn handle_event(&mut self, event: &WindowEvent, neovim_handler: &NeovimHandler) {

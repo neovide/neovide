@@ -712,6 +712,7 @@ fn parse_style(style_map: Value, _info_array: Value) -> Result<Style> {
                 ("special", Value::Integer(packed_color)) => {
                     style.colors.special = Some(unpack_color(packed_color.as_u64().unwrap()))
                 }
+                ("url", Value::String(url)) => style.url = url.as_str().map(Into::into),
                 ("reverse", Value::Boolean(reverse)) => style.reverse = reverse,
                 ("italic", Value::Boolean(italic)) => style.italic = italic,
                 ("bold", Value::Boolean(bold)) => style.bold = bold,
@@ -1221,6 +1222,13 @@ mod tests {
     use super::RedrawEvent;
     use super::parse_msg_show;
     use super::parse_redraw_event;
+
+    #[test]
+    fn style_keeps_the_url() {
+        let attrs = Value::Map(vec![("url".into(), "https://example.org".into())]);
+        let style = super::parse_style(attrs, Value::Nil).unwrap();
+        assert_eq!(style.url.as_deref(), Some("https://example.org"));
+    }
 
     #[test]
     fn connect_ui_event_carries_destination_address() {

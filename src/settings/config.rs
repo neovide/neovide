@@ -89,6 +89,7 @@ pub struct Config {
     pub startup_message_capture: Option<bool>,
     pub tabs: Option<bool>,
     pub system_native_tabs: Option<bool>,
+    pub hyperlinks: Option<bool>,
     pub mouse_cursor_icon: Option<String>,
     pub title_hidden: Option<bool>,
     pub vsync: Option<bool>,
@@ -212,6 +213,9 @@ impl Config {
         }
         if let Some(neovim_bin) = &self.neovim_bin {
             unsafe { env::set_var("NEOVIM_BIN", neovim_bin.to_string_lossy().to_string()) };
+        }
+        if let Some(hyperlinks) = self.hyperlinks {
+            unsafe { env::set_var("NEOVIDE_HYPERLINKS", hyperlinks.to_string()) };
         }
         if let Some(mouse_cursor_icon) = &self.mouse_cursor_icon {
             unsafe { env::set_var("NEOVIDE_MOUSE_CURSOR_ICON", mouse_cursor_icon) };

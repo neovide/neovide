@@ -78,6 +78,11 @@ pub struct Word<'a> {
 }
 
 impl Line {
+    pub fn link_at(&self, col: u32) -> Option<&Arc<str>> {
+        let fragment = self.fragments.iter().find(|fragment| fragment.cells.contains(&col))?;
+        fragment.style.as_ref()?.url.as_ref()
+    }
+
     pub fn fragments(&self) -> impl Iterator<Item = LineFragment<'_>> {
         self.fragments.iter().map(|fragment| {
             let range = fragment.text_range.start as usize..fragment.text_range.end as usize;
@@ -652,6 +657,30 @@ mod tests {
             viewport_top_margin: 0,
             viewport_bottom_margin: 0,
         }
+    }
+
+    #[test]
+    fn link_at_uses_cell_columns() {
+        let mut window = make_window([[("a", None), ("界", None), ("", None), ("b", None)]]);
+        let mut style = Style::new(Colors::new(None, None, None));
+        style.url = Some("https://example.org".into());
+        let style = Arc::new(style);
+        for x in 1..3 {
+            window.grid.get_cell_mut(x, 0).unwrap().1 = Some(style.clone());
+        }
+
+        let mut text = String::new();
+        let mut fragments = Vec::new();
+        let mut start = 0;
+        while start < window.grid.width {
+            let (next_start, fragment) = window.build_line_fragment(0, start, &mut text);
+            fragments.push(fragment);
+            start = next_start;
+        }
+        let line = Line { text, fragments, cells: None };
+
+        let links = (0..5).map(|col| line.link_at(col).is_some()).collect::<Vec<_>>();
+        assert_eq!(links, [false, true, true, false, false]);
     }
 
     #[test]

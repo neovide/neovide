@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use skia_safe::Color4f;
 
 use crate::renderer::animation_utils::lerp;
@@ -49,6 +51,8 @@ pub struct Style {
     /// Blend level (0-100).
     pub blend: u8,
     pub underline: Option<UnderlineStyle>,
+    /// Hyperlink, from OSC 8 or an extmark.
+    pub url: Option<Arc<str>>,
 }
 
 impl Style {
@@ -62,6 +66,7 @@ impl Style {
             strikethrough: false,
             blend: 0,
             underline: None,
+            url: None,
         }
     }
 
