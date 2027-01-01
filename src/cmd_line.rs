@@ -92,6 +92,10 @@ pub struct CmdLineSettings {
     #[arg(long = "no-multigrid", env = "NEOVIDE_NO_MULTIGRID", value_parser = FalseyValueParser::new())]
     pub no_multi_grid: bool,
 
+    /// Open web links in the grid with Ctrl+click
+    #[arg(long, env = "NEOVIDE_HYPERLINKS", value_parser = FalseyValueParser::new())]
+    pub hyperlinks: bool,
+
     /// Which mouse cursor icon to use
     #[arg(long = "mouse-cursor-icon", env = "NEOVIDE_MOUSE_CURSOR_ICON", default_value = "arrow")]
     pub mouse_cursor_icon: MouseCursorIcon,

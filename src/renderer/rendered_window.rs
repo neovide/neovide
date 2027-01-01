@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use skia_safe::BlendMode;
 use skia_safe::Canvas;
@@ -697,6 +698,12 @@ impl RenderedWindow {
         let inner_row = row - top_margin;
         let scroll_offset = self.scroll_animation.position.floor() as isize;
         self.scrollback_lines[scroll_offset + inner_row].as_ref().cloned()
+    }
+
+    pub fn link_at(&self, row: u32, col: u32) -> Option<Arc<str>> {
+        let line = self.line_for_row(row)?;
+        let line = line.borrow();
+        line.line.link_at(col).cloned()
     }
 
     pub fn line_text_range(&self, row: u32, start_col: u32, end_col: u32) -> Option<String> {

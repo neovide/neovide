@@ -35,6 +35,7 @@ fork = false
 frame = "full"
 # grid = "420x240" # mutually exclusive with `size` and `maximized`
 # size = "1200x800" # mutually exclusive with `grid` and `maximized`
+hyperlinks = false
 idle = true
 icon = "/full/path/to/neovide.ico" # Example path. Default icon is bundled. Use .icns on macOS.
 maximized = false

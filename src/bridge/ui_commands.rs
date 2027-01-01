@@ -577,6 +577,35 @@ impl SerialCommand {
     }
 }
 
+#[cfg(not(target_os = "windows"))]
+async fn open_browser(url: &str) -> Result<()> {
+    let launcher = if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
+    let status = tokio::process::Command::new(launcher)
+        .arg(url)
+        .status()
+        .await
+        .with_context(|| format!("Running {launcher} failed"))?;
+    anyhow::ensure!(status.success(), "{launcher} exited with {status}");
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+async fn open_browser(url: &str) -> Result<()> {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::HSTRING;
+    use windows::core::w;
+
+    let url = HSTRING::from(url);
+    tokio::task::spawn_blocking(move || {
+        // SAFETY: the UTF-16 strings live through the call. No window handle is supplied.
+        let result = unsafe { ShellExecuteW(None, w!("open"), &url, None, None, SW_SHOWNORMAL) };
+        anyhow::ensure!(result.0 as isize > 32, "ShellExecuteW failed ({})", result.0 as isize);
+        Ok(())
+    })
+    .await?
+}
+
 fn normalize_file_drop_path(path: String, windows: bool) -> String {
     // Ex parsing can consume a Windows separator before escapable filename characters such as `(`.
     if windows { path.replace('\\', "/") } else { path }
@@ -587,6 +616,8 @@ pub enum ParallelCommand {
     Quit,
     Resize { width: u64, height: u64 },
     FileDrop { path: String, tabs: Option<bool> },
+    // Must be a web link, it goes to the OS
+    OpenLink(String),
     FocusLost,
     FocusGained,
     DisplayAvailableFonts(Vec<String>),
@@ -764,6 +795,12 @@ impl ParallelCommand {
                 .await
                 .map(|_| ()) // We don't care about the result
                 .context("FileDrop failed"),
+            ParallelCommand::OpenLink(url) => match open_browser(&url).await {
+                Ok(()) => Ok(()),
+                Err(error) => show_error_status(nvim, &format!("Opening link failed: {error:#}"))
+                    .await
+                    .context("Showing link error failed"),
+            },
             ParallelCommand::DisplayAvailableFonts(fonts) => {
                 display_available_fonts(nvim, fonts).await.context("DisplayAvailableFonts failed")
             }

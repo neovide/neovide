@@ -13,11 +13,15 @@ use winit::event::MouseScrollDelta;
 use winit::event::Touch;
 use winit::event::TouchPhase;
 use winit::event::WindowEvent;
+use winit::keyboard::ModifiersState;
+use winit::window::CursorIcon;
 use winit::window::Window;
 
 use crate::bridge::NeovimHandler;
+use crate::bridge::ParallelCommand;
 use crate::bridge::SerialCommand;
 use crate::bridge::send_ui;
+use crate::cmd_line::CmdLineSettings;
 use crate::editor::WindowType;
 use crate::renderer::MessageSelection;
 use crate::renderer::Renderer;
@@ -56,6 +60,12 @@ fn scroll_direction_and_count(
         Ordering::Less => Some((backward, new.abs_diff(previous))),
         Ordering::Equal => None,
     }
+}
+
+// Any program in a terminal can print a link, so only accept plain web addresses.
+fn is_web_link(url: &str) -> bool {
+    (url.starts_with("https://") || url.starts_with("http://"))
+        && !url.contains(|c: char| c.is_control() || c.is_whitespace())
 }
 
 struct DragDetails {
@@ -122,6 +132,8 @@ pub struct MouseManager {
     touch_position: HashMap<(DeviceId, u64), TouchTrace>,
 
     mouse_hidden: bool,
+    over_link: bool,
+    pressed_link: Option<Arc<str>>,
     // tracks whether we need to force a cursor visibility resync once focus returns.
     // on macos, alt-tabbing while hidden keeps appkit in a cursor hidden mode that ignores
     // redundant show requests https://github.com/rust-windowing/winit/issues/1295 so we
@@ -143,6 +155,8 @@ impl MouseManager {
             scroll_position: GridPos::default(),
             touch_position: HashMap::new(),
             mouse_hidden: false,
+            over_link: false,
+            pressed_link: None,
             cursor_resync_needed: false,
             enabled: true,
             settings,
@@ -668,6 +682,56 @@ impl MouseManager {
         }
     }
 
+    fn link_under_mouse(
+        &self,
+        editor_state: &EditorState,
+        renderer: &Renderer,
+    ) -> Option<Arc<str>> {
+        if !self.settings.get::<CmdLineSettings>().hyperlinks {
+            return None;
+        }
+        let details = self.get_window_details_under_mouse_raw(editor_state)?;
+        let position = self.get_relative_position(details, editor_state);
+        let window = renderer.rendered_windows.get(&details.id)?;
+        window.link_at(position.y, position.x).filter(|url| is_web_link(url))
+    }
+
+    fn update_link_cursor(&mut self, editor_state: &EditorState, renderer: &Renderer) {
+        let over_link = self.link_under_mouse(editor_state, renderer).is_some();
+        if over_link != self.over_link {
+            self.over_link = over_link;
+            editor_state.window.set_cursor(if over_link {
+                CursorIcon::Pointer
+            } else {
+                self.settings.get::<CmdLineSettings>().mouse_cursor_icon.parse()
+            });
+        }
+    }
+
+    /// Opens the link if the button is released over the same link that was Ctrl+clicked.
+    /// Returns whether the event was part of such a click, and should not be sent to Neovim.
+    fn handle_link_click(
+        &mut self,
+        state: ElementState,
+        editor_state: &EditorState,
+        renderer: &Renderer,
+        neovim_handler: &NeovimHandler,
+    ) -> bool {
+        let link = self.link_under_mouse(editor_state, renderer);
+        if state == ElementState::Pressed {
+            let modifiers = editor_state.keyboard_manager.current_modifiers().state();
+            self.pressed_link = link.filter(|_| modifiers == ModifiersState::CONTROL);
+            return self.pressed_link.is_some();
+        }
+        let Some(pressed) = self.pressed_link.take() else {
+            return false;
+        };
+        if link.as_ref() == Some(&pressed) {
+            send_ui(ParallelCommand::OpenLink(pressed.to_string()), neovim_handler);
+        }
+        true
+    }
+
     pub fn handle_event(
         &mut self,
         event: &WindowEvent,
@@ -702,6 +766,7 @@ impl MouseManager {
                     MessageSelectionEvent::Outside => OverlayEvent::default(),
                     event => OverlayEvent::MessageSelection(event),
                 };
+                self.update_link_cursor(&editor_state, renderer);
                 if self.mouse_hidden && window.has_focus() {
                     self.request_cursor_visible(window);
                 } else if self.cursor_resync_needed && window.has_focus() {
@@ -731,6 +796,8 @@ impl MouseManager {
                 &editor_state,
                 neovim_handler,
             ),
+            WindowEvent::MouseInput { button: MouseButton::Left, state, .. }
+                if self.handle_link_click(*state, &editor_state, renderer, neovim_handler) => {}
             WindowEvent::MouseInput { button, state, .. } => {
                 overlay_event = self
                     .handle_pointer_transition(
@@ -757,5 +824,19 @@ impl MouseManager {
         }
 
         MouseEventResult { overlay_event }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_web_link;
+
+    #[test]
+    fn only_web_links_can_be_opened() {
+        assert!(is_web_link("https://example.org/a?b=c&d=e"));
+        assert!(is_web_link("http://localhost:8000"));
+        for url in ["", "file:///tmp/a", "javascript:x", "-x", "https://a\n", "https://a b"] {
+            assert!(!is_web_link(url), "{url:?}");
+        }
     }
 }

@@ -3,6 +3,15 @@
 This should be a standard, fully-featured Neovim GUI. Beyond that there are some visual niceties
 listed below :)
 
+## Hyperlinks
+
+With `--hyperlinks`, or `hyperlinks = true` in `config.toml`, Ctrl+click opens the web links that
+Neovim sends with the text: OSC 8 links from programs in `:terminal`, and extmarks with a `url`.
+The mouse pointer turns into a hand over a link.
+
+Links open in the browser on the machine running Neovide, even with `--server`. Only `http://` and
+`https://` links are supported.
+
 ## Ligatures
 
 Supports ligatures and font shaping.
