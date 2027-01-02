@@ -29,6 +29,8 @@ fn is_ascii_alphabetic_char(text: &str) -> bool {
     text.len() == 1 && text.chars().next().unwrap().is_ascii_alphabetic()
 }
 
+fn format_ime_commit_text(text: &str) -> String { text.replace('<', "<lt>") }
+
 pub struct KeyboardManager {
     modifiers: Modifiers,
     ime_preedit: (String, Option<(usize, usize)>),
@@ -68,7 +70,7 @@ impl KeyboardManager {
                 log::trace!("Ime commit {text}");
                 send_ui(
                     SerialCommand::KeyboardImeCommit {
-                        formatted: self.format_key_text(text, false),
+                        formatted: format_ime_commit_text(text),
                         raw: text.to_owned(),
                     },
                     neovim_handler,
@@ -376,3 +378,26 @@ fn get_special_key(key_event: &KeyEvent) -> Option<&str> {
 // avoid confusing users who have a post-2017 keyboard and are not aware of this
 // history, it is probably best to refer to this physical key as the 'option'
 // key, and not as the 'alt' key.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ime_commit_escapes_lt_without_modifiers() {
+        assert_eq!(format_ime_commit_text("Color wheel"), "Color wheel");
+        assert_eq!(format_ime_commit_text("色环"), "色环");
+        assert_eq!(format_ime_commit_text("色"), "色");
+        assert_eq!(format_ime_commit_text("<"), "<lt>");
+        assert_eq!(format_ime_commit_text("a<CR>b"), "a<lt>CR>b");
+        assert_eq!(format_ime_commit_text("a"), "a");
+    }
+
+    #[test]
+    fn key_input_still_applies_held_modifiers() {
+        let mut manager = KeyboardManager::new(Arc::new(Settings::new()));
+        manager.modifiers = winit::keyboard::ModifiersState::CONTROL.into();
+        assert_eq!(manager.format_key_text("a", false), "<C-a>");
+        assert_eq!(manager.format_key_text("<", false), "<C-lt>");
+    }
+}
