@@ -1403,6 +1403,7 @@ impl WinitWindowWrapper {
         );
 
         let saved_inner_size = window.inner_size();
+        neovim_handler.set_window_size(saved_inner_size);
 
         log::info!(
             "window created (scale_factor: {:.4}, font_dimensions: {:?})",
@@ -2493,6 +2494,8 @@ impl WinitWindowWrapper {
         #[cfg(target_os = "macos")]
         self.update_scrollbar_layout_from_window(window_id);
 
+        // A resize can change the available pixels without changing the grid.
+        neovim_handler.set_window_size(saved_inner_size);
         if last_synced.as_ref() == Some(&grid_size) {
             trace!("Grid matched route size, skip update.");
             return;

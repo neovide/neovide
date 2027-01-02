@@ -2,6 +2,19 @@
 
 The API fuctions are always available without any imports as long as Neovide is connected.
 
+## Window size
+
+`neovide.get_window_size()` returns the inner width and height of the Neovide window in
+physical pixels, excluding the title bar and frame. It returns `nil` before the window is
+created or if Neovide has disconnected.
+
+```lua
+local size = neovide.get_window_size()
+if size then
+    print(size.width, size.height)
+end
+```
+
 ## Redraw Control
 
 `neovide.disable_redraw()`
